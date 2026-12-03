@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { getToday } from "@/lib/date";
 import { useHolidays } from "@/lib/use-holidays";
 
@@ -13,7 +13,7 @@ interface Props {
   days: {dateStr:string;dayNum:number;isCurrentMonth:boolean}[];
   events: Event[]; regions: string[]; region: string; search: string;
   onRegion: (value:string)=>void; onSearch:(value:string)=>void;
-  onPrevious:()=>void; onNext:()=>void; onToday:()=>void;
+  onPrevious:()=>void; onNext:()=>void; onMonthChange:(year:number,month:number)=>void; onToday:()=>void; onRefresh:()=>void; refreshing:boolean;
   onPhoto?:(event:Event)=>void; onAdd:(date?:string)=>void; onOpen:(event:Event)=>void;
 }
 
@@ -24,6 +24,7 @@ export function MobileMonthCalendar(props:Props) {
   const list=useRef<HTMLDivElement>(null);
   const sections=useRef(new Map<string,HTMLElement>());
   const prefix=`${props.year}-${String(props.month+1).padStart(2,"0")}-`;
+  const monthOptions=Array.from({length:61},(_,index)=>new Date(props.year,props.month-30+index,1));
   const groups=new Map<string,Event[]>();
   props.events.filter(event=>event.dateStr.startsWith(prefix)).forEach(event=>groups.set(event.dateStr,[...(groups.get(event.dateStr) ?? []),event]));
   if (selected && !groups.has(selected)) groups.set(selected,[]);
@@ -36,13 +37,18 @@ export function MobileMonthCalendar(props:Props) {
   return <>
     <div className="fixed inset-x-0 bottom-0 z-20 hidden portrait:flex lg:!hidden flex-col bg-slate-50 transition-[top] duration-200" style={{top:compact ? 0 : 56,paddingBottom:"env(safe-area-inset-bottom)"}}>
       <section aria-label="모바일 월 달력" className="shrink-0 min-h-0 flex flex-col bg-white border-b border-slate-200 px-2 pt-1 pb-1 transition-[height] duration-200" style={{height:compact ? 210 : 260}}>
-        <div className="flex items-center justify-between gap-1 shrink-0">
-          <button aria-label="이전 달" onClick={props.onPrevious} className="p-2"><ChevronLeft className="h-5 w-5" /></button>
-          <h1 className="font-bold text-base">{props.year}년 {props.month+1}월</h1>
-          <button aria-label="다음 달" onClick={props.onNext} className="p-2"><ChevronRight className="h-5 w-5" /></button>
-          <button onClick={props.onToday} className="rounded border px-2 py-1 text-xs">오늘</button>
-          <button aria-label="모바일 일정 추가" onClick={()=>props.onAdd(selected ?? undefined)} className="p-2 text-blue-600"><Plus className="h-5 w-5" /></button>
+        <div className="flex items-center justify-between gap-0.5 shrink-0">
+          <button aria-label="이전 달" onClick={props.onPrevious} className="shrink-0 rounded-lg p-1.5 active:bg-slate-100"><ChevronLeft className="h-5 w-5" /></button>
+          <select aria-label="달력 월 선택" value={`${props.year}-${String(props.month+1).padStart(2,"0")}`} onChange={event=>{const [year,month]=event.target.value.split("-").map(Number);props.onMonthChange(year,month-1);}} className="min-w-0 max-w-[130px] rounded-lg border border-slate-300 bg-white px-1.5 py-1.5 text-sm font-extrabold text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+            {monthOptions.map(date=>{const year=date.getFullYear(),month=date.getMonth();return <option key={`${year}-${month}`} value={`${year}-${String(month+1).padStart(2,"0")}`}>{year}년 {month+1}월</option>;})}
+          </select>
+          <button aria-label="다음 달" onClick={props.onNext} className="shrink-0 rounded-lg p-1.5 active:bg-slate-100"><ChevronRight className="h-5 w-5" /></button>
+          <button onClick={props.onToday} className="shrink-0 rounded-md border px-1.5 py-1.5 text-[11px] font-semibold active:bg-slate-100">오늘</button>
+          <button aria-label="일정 새로고침" title="DB에서 일정 다시 불러오기" disabled={props.refreshing} onClick={props.onRefresh} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-sm active:bg-slate-100 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${props.refreshing ? "animate-spin" : ""}`} /></button>
+          <button aria-label="모바일 일정 추가" onClick={()=>props.onAdd(selected ?? undefined)} className="shrink-0 rounded-lg p-1.5 text-blue-600 active:bg-blue-50"><Plus className="h-5 w-5" /></button>
         </div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x" aria-label="좌우로 밀어 날짜 보기">
+        <div className="flex h-full min-w-[560px] flex-col">
         <div className="grid grid-cols-7 text-center text-[11px] text-slate-500 shrink-0 py-1">{["일","월","화","수","목","금","토"].map(day=><span key={day}>{day}</span>)}</div>
         <div className="grid grid-cols-7 flex-1 min-h-0" style={{gridTemplateRows:`repeat(${Math.ceil(props.days.length/7)},minmax(0,1fr))`}}>
           {props.days.map((day,index)=>{
@@ -56,6 +62,8 @@ export function MobileMonthCalendar(props:Props) {
               {holidays[day.dateStr] ? <span title={holidays[day.dateStr]} className="block max-w-full truncate rounded-sm bg-red-700 px-0.5 text-[8px] leading-3 text-white">{holidays[day.dateStr]}</span> : <span aria-hidden="true" className={`h-1 w-1 rounded-full ${count && day.isCurrentMonth ? selected===day.dateStr ? "bg-white" : "bg-blue-600" : "bg-transparent"}`} />}
             </button>;
           })}
+        </div>
+        </div>
         </div>
       </section>
       <section aria-label="해당 월 일정 목록" className="flex-1 min-h-0 flex flex-col">

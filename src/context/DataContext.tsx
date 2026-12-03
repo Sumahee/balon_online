@@ -42,6 +42,7 @@ interface DataContextType {
   isSaving: boolean;
   reloadData: () => Promise<void>;
   loadWorkList: (params: string, append?: boolean) => Promise<boolean>;
+  refreshCalendarData: (params: string) => Promise<void>;
   loadWorkDetail: (id: string) => Promise<WorkItem>;
   loadGallery: (params?: string, append?: boolean) => Promise<boolean>;
   loadMoreComments: (id:string,offset:number) => Promise<void>;
@@ -136,6 +137,28 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     } catch(cause) { if(version === workRequest.current) setError(cause instanceof Error ? cause.message : "업무 조회 실패"); throw cause; }
     finally { if(version === workRequest.current) setIsLoading(false); }
   }, []);
+  const refreshCalendarData = useCallback(async (params: string) => {
+    listCache.current.clear();
+    listPending.current.clear();
+    workRequest.current += 1;
+    setError(null);
+    try {
+      let offset = 0, more = true;
+      while (more) {
+        const page = new URLSearchParams(params);
+        page.set("limit", "100");
+        page.set("offset", String(offset));
+        more = await loadWorkList(page.toString(), offset > 0);
+        offset += 100;
+      }
+      const service = await requestApi<AsItem[]>("/api/posts?type=as");
+      if (!service.data) throw new Error("A/S 일정을 새로 불러오지 못했습니다.");
+      setAsItems(service.data);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "일정 정보를 새로 불러오지 못했습니다.");
+      throw cause;
+    }
+  }, [loadWorkList]);
   const loadWorkDetail = useCallback((id: string): Promise<WorkItem> => {
     const cached = detailCache.current.get(id);
     if (cached && Date.now()-cached.time < 30000) { setWorkItems(prev=>prev.map(item=>item.id===id ? cached.item : item)); return Promise.resolve(cached.item); }
@@ -514,6 +537,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
         isSaving: pendingWrites > 0,
         reloadData,
         loadWorkList,
+        refreshCalendarData,
         loadWorkDetail,
         loadGallery,
         loadMoreComments,

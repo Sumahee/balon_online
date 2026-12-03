@@ -1,7 +1,7 @@
 "use client";
 import { isInstaller } from "@/lib/access";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,8 +13,6 @@ import {
   Calculator,
   Layers,
   ChevronRight,
-  Menu,
-  X,
   Sparkles,
   ShieldCheck,
   Building2,
@@ -91,7 +89,6 @@ export function Sidebar() {
   const { user } = useAuth();
   const pathname = usePathname();
   const { metrics, images, purchaseItems, error, isLoading } = useData();
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const badgeCounts = {
     workCount: metrics.inProgressTasks,
@@ -102,37 +99,17 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Mobile Hamburger Button */}
-      <div className="lg:hidden fixed top-3 left-4 z-50">
-        <button
-          onClick={() => setIsMobileOpen(!isMobileOpen)}
-          className="p-2 rounded-lg bg-slate-900 text-white shadow-md hover:bg-slate-800 transition"
-          aria-label="Toggle navigation"
-        >
-          {isMobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-      </div>
-
-      {/* Backdrop for mobile */}
-      {isMobileOpen && (
-        <div
-          onClick={() => setIsMobileOpen(false)}
-          className="lg:hidden fixed inset-0 bg-black/50 z-40 backdrop-blur-xs"
-        />
-      )}
-
       {/* Sidebar Container */}
       <aside
         className={cn(
           "fixed top-0 left-0 bottom-0 z-40 w-64 bg-slate-950 text-slate-200 border-r border-slate-800/80 flex flex-col transition-transform duration-300 ease-in-out",
-          isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "-translate-x-full lg:translate-x-0"
         )}
       >
         {/* Brand Header */}
         <div className="h-16 border-b border-slate-800/80 px-5 flex items-center justify-between">
           <Link
             href="/"
-            onClick={() => setIsMobileOpen(false)}
             className="flex items-center gap-2.5 group"
           >
             <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 flex items-center justify-center text-white font-bold shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
@@ -167,7 +144,6 @@ export function Sidebar() {
               <Link
                 key={item.path}
                 href={item.path}
-                onClick={() => setIsMobileOpen(false)}
                 className={cn(
                   "relative flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all group",
                   isActive

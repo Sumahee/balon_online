@@ -4,7 +4,7 @@ import { APP_VERSION } from "@/lib/app-version";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Menu, Building2, Calendar as CalendarIcon } from "lucide-react";
+import { Building2, Calendar as CalendarIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 interface MobileHeaderProps {
@@ -51,16 +51,8 @@ export function MobileHeader({ onOpenDrawer }: MobileHeaderProps) {
 
   return (
     <header className={`${pathname === "/calendar" && calendarCompact ? "hidden" : "flex"} mobile-app-header lg:hidden sticky top-0 z-30 h-14 bg-slate-950 text-white border-b border-slate-800 px-3 items-center justify-between shadow-md`}>
-      {/* Left: Circular Hamburger Button 🔘☰ */}
+      {/* Brand */}
       <div className="flex items-center gap-2.5">
-        <button
-          onClick={onOpenDrawer}
-          className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center shadow-inner border border-slate-700 transition active:scale-95 cursor-pointer"
-          aria-label="모바일 메뉴 열기"
-        >
-          <Menu className="w-5 h-5 text-blue-400" />
-        </button>
-
         <Link href="/" className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold shadow-xs">
             <Building2 className="w-4 h-4" />

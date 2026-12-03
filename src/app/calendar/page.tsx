@@ -30,6 +30,13 @@ import { getWorkTitle } from "@/lib/work-title";
 const REGIONS = ["전체", "반포", "일산", "서초", "한남", "성수", "판교", "분당"];
 
 const getCalendarCardLabel = getWorkTitle;
+const getCalendarRangeParams = (date: Date) => {
+  const year = date.getFullYear(), month = date.getMonth();
+  const format = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+  const start = new Date(year, month, 1); start.setDate(1 - start.getDay());
+  const end = new Date(start); end.setDate(start.getDate() + 41);
+  return new URLSearchParams({ mode: "calendar", from: format(start), to: format(end) }).toString();
+};
 
 // Helper to get Drawing Type
 function getDrawingType(item: WorkItem): "천정형" | "에보라" | "옴니버스" | "기타" {
@@ -88,23 +95,29 @@ interface CalendarEvent {
 export default function CalendarPage() {
   const { user } = useAuth();
   const installer = isInstaller(user);
-  const { workItems, asItems, loadWorkList } = useData();
+  const { workItems, asItems, loadWorkList, refreshCalendarData } = useData();
 
   const [currentDate, setCurrentDate] = useState(new Date(`${getToday()}T00:00:00`));
+  const [refreshing, setRefreshing] = useState(false);
   const holidays=useHolidays(currentDate.getFullYear());
   React.useEffect(() => {
     if(!loadWorkList) return;
     let active = true;
-    const year=currentDate.getFullYear(), month=currentDate.getMonth();
-    const format=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
-    const start=new Date(year,month,1); start.setDate(1-start.getDay());
-    const end=new Date(start); end.setDate(start.getDate()+41);
-    void (async()=>{let offset=0,more=true;while(active && more){more=await loadWorkList(new URLSearchParams({mode:"calendar",from:format(start),to:format(end),limit:"100",offset:String(offset)}).toString(),offset>0);offset+=100;}})().catch(()=>{});
+    const range = getCalendarRangeParams(currentDate);
+    void (async()=>{let offset=0,more=true;while(active && more){const params=new URLSearchParams(range);params.set("limit","100");params.set("offset",String(offset));more=await loadWorkList(params.toString(),offset>0);offset+=100;}})().catch(()=>{});
     return()=>{active=false;};
   },[currentDate,loadWorkList]);
   const [viewMode, setViewMode] = useState<"month" | "list">("month");
   const [selectedRegion, setSelectedRegion] = useState("전체");
   const [searchQuery, setSearchQuery] = useState("");
+
+  const refreshMobileCalendar = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try { await refreshCalendarData(getCalendarRangeParams(currentDate)); }
+    catch { /* DataContext displays the refresh error. */ }
+    finally { setRefreshing(false); }
+  };
 
   // Selected item for Detail Modal
   const [startPhotoUpload,setStartPhotoUpload]=useState(false);
@@ -203,7 +216,7 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      <MobileMonthCalendar key={`${currentDate.getFullYear()}-${currentDate.getMonth()}`} year={currentDate.getFullYear()} month={currentDate.getMonth()} days={calendarDays} events={filteredEvents} regions={REGIONS} region={selectedRegion} search={searchQuery} onRegion={setSelectedRegion} onSearch={setSearchQuery} onPrevious={handlePrevMonth} onNext={handleNextMonth} onToday={()=>setCurrentDate(new Date(`${getToday()}T00:00:00`))} onAdd={date=>{if(date)setNewDate(date);setIsAddModalOpen(true);}} onPhoto={event=>{const original=filteredEvents.find(value=>value.id===event.id && value.type===event.type);if(original?.originalWorkItem){setStartPhotoUpload(true);setSelectedItem(original.originalWorkItem);}}} onOpen={event=>{setStartPhotoUpload(false);const original=filteredEvents.find(value=>value.id===event.id && value.type===event.type);if(original?.originalWorkItem)setSelectedItem(original.originalWorkItem);if(original?.originalAsItem)setSelectedAsItem(original.originalAsItem);}} />
+      <MobileMonthCalendar key={`${currentDate.getFullYear()}-${currentDate.getMonth()}`} year={currentDate.getFullYear()} month={currentDate.getMonth()} days={calendarDays} events={filteredEvents} regions={REGIONS} region={selectedRegion} search={searchQuery} refreshing={refreshing} onRefresh={() => void refreshMobileCalendar()} onRegion={setSelectedRegion} onSearch={setSearchQuery} onPrevious={handlePrevMonth} onNext={handleNextMonth} onMonthChange={(year,month)=>setCurrentDate(new Date(year,month,1))} onToday={()=>setCurrentDate(new Date(`${getToday()}T00:00:00`))} onAdd={date=>{if(date)setNewDate(date);setIsAddModalOpen(true);}} onPhoto={event=>{const original=filteredEvents.find(value=>value.id===event.id && value.type===event.type);if(original?.originalWorkItem){setStartPhotoUpload(true);setSelectedItem(original.originalWorkItem);}}} onOpen={event=>{setStartPhotoUpload(false);const original=filteredEvents.find(value=>value.id===event.id && value.type===event.type);if(original?.originalWorkItem)setSelectedItem(original.originalWorkItem);if(original?.originalAsItem)setSelectedAsItem(original.originalAsItem);}} />
       <div className="hidden lg:block space-y-6">
       <PageHeader title="일정 관리" description="시공·배송·요청 일정을 확인하고 현장별 업무를 열어보세요." actions={!installer && <button onClick={() => {setNewDate(getToday());setIsAddModalOpen(true);}} className="action-primary"><Plus className="h-4 w-4" />일정 추가</button>} />
 
