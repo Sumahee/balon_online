@@ -6,12 +6,18 @@
 .printControls label { display:grid; gap:5px; color:#334155; font-size:11px; font-weight:700; }
 .printControls input { min-height:38px; border:1px solid #cbd5e1; border-radius:8px; padding:6px 9px; color:#0f172a; font:inherit; }
 .printCounts { align-self:center; color:#475569; font-size:12px; font-weight:700; }
+.printButton { display:inline-flex; min-height:42px; align-items:center; justify-content:center; gap:9px; padding:9px 16px; border:1px solid #0f766e; border-radius:10px; background:linear-gradient(180deg,#14b8a6,#0f766e); box-shadow:0 3px 0 #115e59,0 5px 10px rgb(15 118 110 / .2); color:#fff; font-size:13px; font-weight:750; letter-spacing:-.01em; cursor:pointer; transition:transform .12s ease,box-shadow .12s ease,filter .12s ease; }
+.printButton:hover:not(:disabled) { filter:brightness(1.06); box-shadow:0 4px 0 #115e59,0 7px 14px rgb(15 118 110 / .25); transform:translateY(-1px); }
+.printButton:active:not(:disabled) { box-shadow:0 1px 0 #115e59,0 2px 5px rgb(15 118 110 / .2); transform:translateY(2px); }
+.printButton:focus-visible { outline:3px solid rgb(20 184 166 / .35); outline-offset:3px; }
+.printButton:disabled { border-color:#94a3b8; background:#cbd5e1; box-shadow:none; color:#64748b; cursor:not-allowed; }
 .listPanel,.editorPanel { min-width:0; overflow:hidden; border:1px solid #e2e8f0; border-radius:16px; background:#fff; box-shadow:0 1px 2px rgb(15 23 42 / .04); }
-.listHeader { display:grid; gap:12px; padding:18px; border-bottom:1px solid #e2e8f0; }
+.listHeader { display:grid; gap:12px; padding:18px 18px 12px; }
 .listHeader h2,.editorHeader h2 { margin:0; font-size:17px; font-weight:750; color:#0f172a; }
 .listHeader p { margin:3px 0 0; color:#64748b; font-size:12px; }
+.listSearch { padding:0 18px 15px; border-bottom:1px solid #e2e8f0; }
 .search { display:flex; align-items:center; gap:8px; padding:9px 11px; border:1px solid #cbd5e1; border-radius:9px; color:#64748b; }
-.search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#0f172a; font-size:13px; }
+.search input { width:100%; min-width:0; height:20px; border:0; outline:0; background:transparent; color:#0f172a; font-size:13px; line-height:20px; white-space:nowrap; }
 .reportList { max-height:calc(100dvh - 260px); overflow-y:auto; }
 .reportCard { display:flex; align-items:center; gap:8px; padding:13px 14px; border-bottom:1px solid #f1f5f9; }
 .reportCard:last-child { border-bottom:0; }
@@ -78,6 +84,8 @@
 }
 
 @media (max-width: 560px) {
+  .printControls { align-items:stretch; }
+  .printButton { width:100%; }
   .fields { gap:11px; padding:15px; }
   .editorHeader { padding:15px; }
   .editorActions { padding:12px 15px 15px; }

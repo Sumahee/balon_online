@@ -122,12 +122,13 @@ export default function WeeklyReportsPage() {
       <label>시작일<input type="date" value={startDate} onChange={event => setStartDate(event.target.value)} /></label>
       <label>종료일<input type="date" value={endDate} onChange={event => setEndDate(event.target.value)} /></label>
       <span className={styles.printCounts}>보고 사항 {rangeIssues.length}건 · A/S {asItems.length}건</span>
-      <button type="button" className={styles.saveButton} disabled={!!rangeError} onClick={() => window.print()}><Printer size={16} />주간 보고서 인쇄</button>
+      <button type="button" className={styles.printButton} disabled={!!rangeError} onClick={() => window.print()}><Printer size={17} />주간 보고서 인쇄</button>
       {rangeError && <p role="alert" className={styles.validation}>{rangeError}</p>}
     </section>
     <div className={styles.board}>
       <section className={styles.listPanel} aria-label="보고 사항 목록">
-        <div className={styles.listHeader}><div><h2>등록한 보고 사항</h2><p>{data.issues.length}건 · 인쇄 기간과 관계없이 전체 내용을 보관합니다.</p></div><label className={styles.search}><Search size={16} /><input aria-label="보고 사항 검색" placeholder="제목·내용·작성자 검색" value={search} onChange={event => setSearch(event.target.value)} /></label></div>
+        <div className={styles.listHeader}><div><h2>등록한 보고 사항</h2><p>{data.issues.length}건 · 인쇄 기간과 관계없이 전체 내용을 보관합니다.</p></div></div>
+        <div className={styles.listSearch}><label className={styles.search}><Search size={16} /><input aria-label="보고 사항 검색" placeholder="제목·내용·작성자 검색" value={search} onChange={event => setSearch(event.target.value)} /></label></div>
         {loading ? <p className={styles.state}><LoaderCircle className="animate-spin" size={18} />불러오는 중…</p> : visibleIssues.length ? <div className={styles.reportList}>{visibleIssues.map(issue => <article key={issue.id} className={`${styles.reportCard} ${draft?.id === issue.id ? styles.selected : ""}`}>
           <button type="button" className={styles.reportOpen} onClick={() => { setError(""); setDraft({ id: issue.id, issueDate: issue.issueDate, title: issue.title, issueContent: issue.issueContent, processingResult: issue.processingResult, revision: issue.revision }); }}>
             <strong>{issue.title}</strong><span>{displayDate(issue.issueDate)}</span><small>{issue.issueContent}</small><small>{issue.createdBy} · 수정 {new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" }).format(new Date(issue.updatedAt))}</small>
