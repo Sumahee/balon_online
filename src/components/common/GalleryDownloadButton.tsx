@@ -7,6 +7,13 @@ import type { GalleryImage } from "@/types";
 import { createGalleryArchive } from "@/lib/gallery-download";
 import { getToday } from "@/lib/date";
 
+function archiveFileName(images: GalleryImage[]) {
+  const companies = [...new Set(images.map(image => image.clientName?.trim()).filter((name): name is string => !!name))];
+  const company = companies.length === 0 ? "업체미지정" : companies.length === 1 ? companies[0] : "복수업체";
+  const safeCompany = company.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/[. ]+$/g, "").slice(0, 80) || "업체미지정";
+  return `${safeCompany}_${getToday()}.zip`;
+}
+
 export function GalleryDownloadButton({ images, disabled, onBusyChange }: { images: GalleryImage[]; disabled: boolean; onBusyChange: (busy: boolean) => void }) {
   const { token } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -25,7 +32,7 @@ export function GalleryDownloadButton({ images, disabled, onBusyChange }: { imag
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/zip" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `BALON_사진_${getToday()}_${images.length}장.zip`;
+      link.download = archiveFileName(images);
       document.body.appendChild(link);
       link.click();
       link.remove();

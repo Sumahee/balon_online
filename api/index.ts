@@ -64,6 +64,8 @@ export async function GET(request: NextRequest, context?: RouteContext) {
         return await documentsHandler.GET(request);
       case "quotations":
         return await (await import("@/lib/api-handlers/quotations")).GET(request);
+      case "weekly-reports":
+        return await (await import("@/lib/api-handlers/weekly-reports")).GET(request);
       case "storage-usage":
         return await (await import("@/lib/api-handlers/storage-usage")).GET(request);
       case "construction-photo":
@@ -165,6 +167,8 @@ export async function POST(request: NextRequest, context?: RouteContext) {
         return new URL(request.url).searchParams.get("action") === "register" ? await authHandler.REGISTER(request) : await authHandler.LOGIN(request);
       case "purchases":
         return await purchasesHandler.POST(request);
+      case "weekly-reports":
+        return await (await import("@/lib/api-handlers/weekly-reports")).POST(request);
       case "drawer":
         if (subPath === "calculate" || !subPath) {
           return await drawerHandler.POST(request);
@@ -203,6 +207,8 @@ export async function PUT(request: NextRequest, context?: RouteContext) {
         return await plywoodsHandler.PUT(request);
       case "purchases":
         return await purchasesHandler.PUT(request);
+      case "weekly-reports":
+        return await (await import("@/lib/api-handlers/weekly-reports")).PUT(request);
       default:
         return NextResponse.json(
           { success: false, message: `PUT method not supported for '/api/${domain}'` },
@@ -253,6 +259,8 @@ export async function DELETE(request: NextRequest, context?: RouteContext) {
         return await commentsHandler.DELETE(request);
       case "purchases":
         return await purchasesHandler.DELETE(request);
+      case "weekly-reports":
+        return await (await import("@/lib/api-handlers/weekly-reports")).DELETE(request);
       default:
         return NextResponse.json(
           { success: false, message: `DELETE method not supported for '/api/${domain}'` },

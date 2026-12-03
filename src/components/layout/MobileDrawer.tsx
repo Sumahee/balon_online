@@ -22,6 +22,7 @@ import {
   Package,
   Files,
   CircleDot,
+  ClipboardCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
@@ -62,6 +63,7 @@ export function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
       badge: metrics.urgentAsCount > 0 ? `긴급 ${metrics.urgentAsCount}건` : null,
       color: "text-amber-400 bg-amber-500/10 border-amber-500/20",
     },
+    { name: "주간 보고서 게시판", path: "/weekly-reports", icon: ClipboardCheck, badge: null, color: "text-teal-400 bg-teal-500/10 border-teal-500/20" },
     {
       name: "인터넷 자재구매 목록",
       path: "/purchases",

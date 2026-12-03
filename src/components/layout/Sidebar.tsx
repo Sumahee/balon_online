@@ -22,6 +22,7 @@ import {
   Package,
   Files,
   CircleDot,
+  ClipboardCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
@@ -54,6 +55,7 @@ const NAV_ITEMS = [
     icon: Wrench,
     badgeKey: "asCount" as const,
   },
+  { name: "주간 보고서 게시판", path: "/weekly-reports", icon: ClipboardCheck, badgeKey: null },
   {
     name: "바론 이미지 모음",
     path: "/gallery",

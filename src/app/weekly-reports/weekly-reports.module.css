@@ -1,0 +1,87 @@
+.board { display:grid; grid-template-columns:minmax(280px, .85fr) minmax(0, 1.5fr); gap:16px; align-items:start; }
+.listPanel,.editorPanel { min-width:0; overflow:hidden; border:1px solid #e2e8f0; border-radius:16px; background:#fff; box-shadow:0 1px 2px rgb(15 23 42 / .04); }
+.listHeader { display:grid; gap:12px; padding:18px; border-bottom:1px solid #e2e8f0; }
+.listHeader h2,.editorHeader h2 { margin:0; font-size:17px; font-weight:750; color:#0f172a; }
+.listHeader p { margin:3px 0 0; color:#64748b; font-size:12px; }
+.search { display:flex; align-items:center; gap:8px; padding:9px 11px; border:1px solid #cbd5e1; border-radius:9px; color:#64748b; }
+.search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#0f172a; font-size:13px; }
+.reportList { max-height:calc(100dvh - 260px); overflow-y:auto; }
+.reportCard { display:flex; align-items:center; gap:8px; padding:13px 14px; border-bottom:1px solid #f1f5f9; }
+.reportCard:last-child { border-bottom:0; }
+.selected { background:#f0fdfa; box-shadow:inset 3px 0 #0f766e; }
+.reportOpen { display:grid; flex:1; min-width:0; gap:4px; padding:2px; text-align:left; }
+.reportOpen strong { overflow:hidden; color:#1e293b; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+.reportOpen span { color:#0f766e; font-size:12px; font-weight:650; }
+.reportOpen small { color:#64748b; font-size:11px; }
+.iconButton { display:grid; width:36px; height:36px; flex:none; place-items:center; border:1px solid #cbd5e1; border-radius:9px; color:#475569; }
+.iconButton:hover { background:#f8fafc; color:#0f766e; }
+.state,.emptyEditor { display:flex; min-height:150px; align-items:center; justify-content:center; gap:9px; padding:24px; color:#64748b; font-size:13px; text-align:center; }
+.emptyEditor { min-height:320px; flex-direction:column; }
+.emptyEditor svg { color:#0f766e; }
+.emptyEditor h2 { margin:0; color:#334155; font-size:16px; }
+.emptyEditor p { margin:0; max-width:320px; line-height:1.6; }
+.editorHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid #e2e8f0; }
+.kicker { margin:0 0 4px; color:#0f766e; font-size:11px; font-weight:700; }
+.asCount { padding:6px 10px; border-radius:999px; background:#f1f5f9; color:#334155; font-size:12px; font-weight:700; white-space:nowrap; }
+.fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding:20px; }
+.fields label { display:grid; min-width:0; gap:6px; color:#334155; font-size:12px; font-weight:700; }
+.fields input,.fields textarea { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:9px; padding:10px 11px; background:#fff; color:#0f172a; font:inherit; font-weight:400; outline:none; }
+.fields input:focus,.fields textarea:focus { border-color:#0f766e; box-shadow:0 0 0 3px rgb(13 148 136 / .12); }
+.fields textarea { resize:vertical; line-height:1.6; }
+.full { grid-column:1 / -1; }
+.validation { margin:0 20px; color:#b91c1c; font-size:12px; }
+.editorActions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:14px 20px 18px; border-top:1px solid #f1f5f9; }
+.editorActions button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:7px; padding:8px 13px; border:1px solid #cbd5e1; border-radius:9px; background:#fff; color:#334155; font-size:13px; font-weight:650; }
+.editorActions button:disabled { cursor:not-allowed; opacity:.5; }
+.editorActions .deleteButton { margin-right:auto; border-color:#fecaca; color:#b91c1c; }
+.editorActions .saveButton { border-color:#0f766e; background:#0f766e; color:#fff; }
+.printRoot { display:none; }
+.document { color:#111827; font-family:Arial,"Malgun Gothic",sans-serif; font-size:10pt; line-height:1.45; }
+.documentHeader { display:flex; align-items:end; justify-content:space-between; gap:20px; padding-bottom:4mm; border-bottom:2px solid #111827; }
+.brand { margin:0 0 1mm; color:#0f766e; font-size:9pt; font-weight:800; letter-spacing:2px; }
+.documentHeader h1 { margin:0; font-size:21pt; }
+.period { margin:2mm 0 0; font-size:11pt; font-weight:700; }
+.documentMeta { text-align:right; color:#475569; font-size:8pt; }
+.documentMeta p { margin:1mm 0; }
+.asSection { margin-top:4mm; }
+.asSection h2,.reportSection h2 { display:flex; align-items:baseline; gap:8px; margin:0 0 2mm; font-size:12pt; }
+.asSection h2 span { color:#475569; font-size:9pt; font-weight:500; }
+.asTable { width:100%; table-layout:fixed; border-collapse:collapse; font-size:8pt; }
+.asTable th,.asTable td { border:1px solid #334155; padding:1.4mm 1mm; overflow-wrap:anywhere; white-space:pre-wrap; vertical-align:top; }
+.asTable th { background:#f1f5f9; text-align:center; vertical-align:middle; }
+.asTable td small { display:block; margin-top:1mm; font-size:inherit; color:#475569; }
+.center { text-align:center; }
+.empty { padding:5mm!important; color:#64748b; text-align:center; }
+.reportSection { margin-top:5mm; padding-top:3mm; border-top:2px solid #111827; }
+.reportSection h2 { margin-bottom:3mm; font-size:15pt; }
+.reportBlock { margin-top:3mm; break-inside:avoid; }
+.reportBlock h3 { margin:0; padding:2mm 3mm; border:1px solid #334155; background:#f1f5f9; font-size:10pt; }
+.reportBlock p { min-height:16mm; margin:0; padding:3mm; border:1px solid #64748b; border-top:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.reportSection footer { margin-top:3mm; color:#64748b; font-size:8pt; text-align:right; }
+
+@media (max-width: 900px) {
+  .board { grid-template-columns:1fr; }
+  .reportList { max-height:360px; }
+}
+
+@media (max-width: 560px) {
+  .fields { gap:11px; padding:15px; }
+  .editorHeader { padding:15px; }
+  .editorActions { padding:12px 15px 15px; }
+  .editorActions button { flex:1; }
+  .editorActions .deleteButton { margin-right:0; }
+  .fields label.full { grid-column:1 / -1; }
+}
+
+@media print {
+  @page { size:A4 landscape; margin:10mm; }
+  :global(body):has(>.printRoot) { background:#fff!important; }
+  :global(body):has(>.printRoot)>:not(.printRoot) { display:none!important; }
+  .printRoot { display:block!important; margin:0; padding:0; }
+  .document { -webkit-font-smoothing:auto; color:#000; }
+  .documentHeader { break-inside:avoid; }
+  .asTable { font-size:8pt; }
+  .asTable thead { display:table-header-group; }
+  .asTable th,.asTable td { padding:1.4mm 1mm; }
+  .asTable tr { break-inside:avoid; page-break-inside:avoid; }
+}
