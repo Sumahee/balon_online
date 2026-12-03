@@ -24,6 +24,7 @@ import {
   Sparkles,
   Check} from "lucide-react";
 import { useData } from "@/context/DataContext";
+import { useAuth } from "@/context/AuthContext";
 
 import { cn } from "@/lib/utils";
 import { galleryFolders, matchesGalleryFolder, ORDER_FOLDER } from "@/lib/construction-gallery";
@@ -39,7 +40,9 @@ function thumbnailUrl(url: string, id: string, width: number) {
 
 export default function GalleryPage() {
   const { folders, images, addFolder, addImage, deleteImage, isSaving, loadGallery } = useData();
+  const { token } = useAuth();
   const [downloading, setDownloading] = useState(false);
+  const [photoDownloadError, setPhotoDownloadError] = useState("");
   const [galleryLoading,setGalleryLoading]=useState(false);
   const [galleryError,setGalleryError]=useState("");
   const [hasMore,setHasMore]=useState(false);
@@ -227,6 +230,31 @@ export default function GalleryPage() {
 
   const currentLightboxImage =
     lightboxIndex !== null ? filteredImages[lightboxIndex] : null;
+
+  const downloadLightboxPhoto = async () => {
+    if (!currentLightboxImage) return;
+    setPhotoDownloadError("");
+    try {
+      const headers = new Headers();
+      if (currentLightboxImage.url.startsWith("/api/") && token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(currentLightboxImage.url, { headers, credentials: "same-origin", signal: AbortSignal.timeout(60_000) });
+      if (!response.ok) throw new Error("사진을 다운로드하지 못했습니다.");
+      const blob = await response.blob();
+      if (!blob.size || !blob.type.startsWith("image/")) throw new Error("사진 파일을 확인해주세요.");
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const safeName = currentLightboxImage.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "시공사진";
+      const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[blob.type] || "img";
+      link.href = objectUrl;
+      link.download = `${safeName}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch (error) {
+      setPhotoDownloadError(error instanceof Error ? error.message : "사진 다운로드에 실패했습니다.");
+    }
+  };
 
   const handleNextImage = () => {
     if (lightboxIndex !== null) {
@@ -539,18 +567,13 @@ export default function GalleryPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <a
-                  href={currentLightboxImage.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  download
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-white font-bold flex items-center gap-1.5 transition"
-                >
+                <button type="button" onClick={() => void downloadLightboxPhoto()} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-white font-bold flex items-center gap-1.5 transition">
                   <Download className="w-3.5 h-3.5" />
                   <span>다운로드</span>
-                </a>
+                </button>
               </div>
             </div>
+            {photoDownloadError && <p role="alert" className="text-xs text-rose-200">{photoDownloadError}</p>}
           </div>
         </div>
       )}
