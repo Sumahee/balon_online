@@ -63,5 +63,5 @@ export async function readAsPhoto(request: Request) {
   if (!found.success) return Response.json({ success: false }, { status: 503 });
   const match = String(found.rows[0]?.photo || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) return Response.json({ success: false }, { status: 404 });
-  return new Response(Buffer.from(match[2], "base64"), { headers: { "Content-Type": match[1], "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+  return new Response(Buffer.from(match[2], "base64"), { headers: { "Content-Type": match[1], "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 }

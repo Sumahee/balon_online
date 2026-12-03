@@ -1,2 +1,2 @@
 // Shared display version. Release policy: AGENTS.md.
-export const APP_VERSION = "1.28beta";
+export const APP_VERSION = "1.29beta";

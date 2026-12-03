@@ -4,56 +4,59 @@ import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { fetchPhotoBlob, isProtectedPhoto } from "@/lib/photo-access";
 
-let activeDownloads = 0;
-const waitingDownloads: Array<() => void> = [];
-async function queuedPhoto(src: string, token: string, signal: AbortSignal) {
-  if (activeDownloads >= 6) await new Promise<void>(resolve => waitingDownloads.push(resolve));
-  else activeDownloads++;
-  try { signal.throwIfAborted(); return await fetchPhotoBlob(src, token, signal); }
-  finally { const next = waitingDownloads.shift(); if (next) next(); else activeDownloads--; }
-}
-
-// Image elements cannot send Bearer headers. WebViews may retain localStorage while losing cookies.
-export function PhotoImage({ src = "", alt, className, ...props }: ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
+export function PhotoImage({ src = "", alt, className, onError, onLoad, ...props }: ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
   const { token, isLoading } = useAuth();
-  const placeholder = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(props.loading !== "lazy");
-  useEffect(() => {
-    if (visible || !placeholder.current) return;
-    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); } }, { rootMargin: "150px" });
-    observer.observe(placeholder.current);
-    return () => observer.disconnect();
-  }, [visible, src, token, isLoading]);
   const protectedPhoto = isProtectedPhoto(src);
-  const [loaded, setLoaded] = useState<{ source: string; token: string; url: string } | null>(null);
-  const [failure, setFailure] = useState<{source: string; token: string; message: string} | null>(null);
-  const error = failure?.source === src && failure.token === token ? failure.message : "";
+  const sourceKey = `${src}\u0000${token || ""}`;
+  const [retryKey, setRetryKey] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<{ key: string; url: string } | null>(null);
+  const [failureKey, setFailureKey] = useState<string | null>(null);
+  const fallbackUrl = useRef<string | null>(null);
+
+  // Prefer a normal authenticated image request so the browser can load many
+  // photos concurrently and reuse its private HTTP cache. Use Bearer fetch only
+  // as a fallback for embedded browsers that do not send the session cookie.
   useEffect(() => {
-    if (!protectedPhoto || !token || isLoading || !visible) return;
+    if (!protectedPhoto || !token || retryKey !== sourceKey) return;
     const controller = new AbortController();
-    let objectUrl: string | undefined;
-    void queuedPhoto(src, token, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]))
+    let objectUrl: string | null = null;
+    void fetchPhotoBlob(src, token, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]))
       .then(blob => {
         if (controller.signal.aborted) return;
-        setFailure(null);
         objectUrl = URL.createObjectURL(blob);
-        setLoaded({ source: src, token, url: objectUrl });
-      }).catch(cause => {
-        if (!controller.signal.aborted) setFailure({source: src, token, message: cause instanceof Error ? cause.message : "사진 조회 실패"});
-      });
-    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [src, token, protectedPhoto, isLoading, visible]);
+        fallbackUrl.current = objectUrl;
+        setFallback({ key: sourceKey, url: objectUrl });
+        setFailureKey(null);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailureKey(sourceKey); });
+    return () => {
+      controller.abort();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        if (fallbackUrl.current === objectUrl) fallbackUrl.current = null;
+      }
+    };
+  }, [protectedPhoto, retryKey, sourceKey, src, token]);
 
-  if (protectedPhoto && (isLoading || token)) {
-    if (loaded?.source === src && loaded.token === token && !error) {
-      // eslint-disable-next-line @next/next/no-img-element
-      return <img {...props} src={loaded.url} alt={alt} className={className} />;
-    }
-    return <span ref={placeholder} className={`${className || ""} inline-flex min-h-16 items-center justify-center bg-slate-100 p-2 text-center text-xs text-slate-500`} role="status">
-      {error || "사진 불러오는 중…"}
+  const handleError: ImgHTMLAttributes<HTMLImageElement>["onError"] = event => {
+    onError?.(event);
+    if (!protectedPhoto || !token || fallback?.key === sourceKey) setFailureKey(sourceKey);
+    else setRetryKey(sourceKey);
+  };
+  const handleLoad: ImgHTMLAttributes<HTMLImageElement>["onLoad"] = event => {
+    setFailureKey(null);
+    onLoad?.(event);
+  };
+
+  if (protectedPhoto && (isLoading || !token)) {
+    return <span className={`${className || ""} inline-flex min-h-16 items-center justify-center bg-slate-100 p-2 text-center text-xs text-slate-500`} role="status">
+      {isLoading ? "로그인 확인 중…" : "로그인이 필요합니다."}
     </span>;
   }
-  // Local previews and legacy external images do not receive credentials.
+  if (protectedPhoto && failureKey === sourceKey) {
+    return <span className={`${className || ""} inline-flex min-h-16 items-center justify-center bg-slate-100 p-2 text-center text-xs text-slate-500`} role="status">사진을 불러오지 못했습니다.</span>;
+  }
+
   // eslint-disable-next-line @next/next/no-img-element
-  return <img {...props} key={token || "anonymous"} src={src} alt={alt} className={className} />;
+  return <img {...props} key={sourceKey} src={fallback?.key === sourceKey ? fallback.url : src} alt={alt} className={className} onError={handleError} onLoad={handleLoad} />;
 }
