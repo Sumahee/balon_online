@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { getToday } from "@/lib/date";
 import { useHolidays } from "@/lib/use-holidays";
@@ -22,6 +22,7 @@ export function MobileMonthCalendar(props:Props) {
   const [selected,setSelected]=useState<string | null>(null);
   const [compact,setCompact]=useState(false);
   const list=useRef<HTMLDivElement>(null);
+  const touchStart=useRef<{x:number;y:number}|null>(null);
   const sections=useRef(new Map<string,HTMLElement>());
   const prefix=`${props.year}-${String(props.month+1).padStart(2,"0")}-`;
   const monthOptions=Array.from({length:61},(_,index)=>new Date(props.year,props.month-30+index,1));
@@ -29,13 +30,17 @@ export function MobileMonthCalendar(props:Props) {
   props.events.filter(event=>event.dateStr.startsWith(prefix)).forEach(event=>groups.set(event.dateStr,[...(groups.get(event.dateStr) ?? []),event]));
   if (selected && !groups.has(selected)) groups.set(selected,[]);
   const dates=[...groups.keys()].sort();
+  useEffect(()=>{
+    window.dispatchEvent(new CustomEvent("mobile-calendar-compact",{detail:false}));
+    return()=>{window.dispatchEvent(new CustomEvent("mobile-calendar-compact",{detail:false}));};
+  },[]);
   useLayoutEffect(()=>{
     const target=selected ? sections.current.get(selected) : undefined;
     const viewport=list.current;
     if (target && viewport) viewport.scrollTo({top:viewport.scrollTop+target.getBoundingClientRect().top-viewport.getBoundingClientRect().top-8,behavior:"smooth"});
   },[selected]);
   return <>
-    <div className="fixed inset-x-0 bottom-0 z-20 hidden portrait:flex lg:!hidden flex-col bg-slate-50 transition-[top] duration-200" style={{top:compact ? 0 : 56,paddingBottom:"env(safe-area-inset-bottom)"}}>
+    <div className="fixed inset-x-0 bottom-0 z-20 hidden portrait:flex lg:!hidden flex-col bg-slate-50 transition-[top] duration-200" style={{top:compact ? "env(safe-area-inset-top, 0px)" : "calc(56px + env(safe-area-inset-top, 0px))",paddingBottom:"env(safe-area-inset-bottom)"}}>
       <section aria-label="모바일 월 달력" className="shrink-0 min-h-0 flex flex-col bg-white border-b border-slate-200 px-2 pt-1 pb-1 transition-[height] duration-200" style={{height:compact ? 210 : 260}}>
         <div className="flex items-center justify-between gap-0.5 shrink-0">
           <button aria-label="이전 달" onClick={props.onPrevious} className="shrink-0 rounded-lg p-1.5 active:bg-slate-100"><ChevronLeft className="h-5 w-5" /></button>
@@ -47,8 +52,7 @@ export function MobileMonthCalendar(props:Props) {
           <button aria-label="일정 새로고침" title="DB에서 일정 다시 불러오기" disabled={props.refreshing} onClick={props.onRefresh} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-sm active:bg-slate-100 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${props.refreshing ? "animate-spin" : ""}`} /></button>
           <button aria-label="모바일 일정 추가" onClick={()=>props.onAdd(selected ?? undefined)} className="shrink-0 rounded-lg p-1.5 text-blue-600 active:bg-blue-50"><Plus className="h-5 w-5" /></button>
         </div>
-        <div className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x" aria-label="좌우로 밀어 날짜 보기">
-        <div className="flex h-full min-w-[560px] flex-col">
+        <div aria-label="달을 바꾸려면 좌우로 밀어주세요" className="flex min-h-0 flex-1 flex-col touch-pan-y select-none" onTouchStart={event=>{const touch=event.touches[0];touchStart.current={x:touch.clientX,y:touch.clientY};}} onTouchEnd={event=>{const start=touchStart.current;touchStart.current=null;if(!start)return;const touch=event.changedTouches[0],dx=touch.clientX-start.x,dy=touch.clientY-start.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25){if(dx<0)props.onNext();else props.onPrevious();}}} onTouchCancel={()=>{touchStart.current=null;}}>
         <div className="grid grid-cols-7 text-center text-[11px] text-slate-500 shrink-0 py-1">{["일","월","화","수","목","금","토"].map(day=><span key={day}>{day}</span>)}</div>
         <div className="grid grid-cols-7 flex-1 min-h-0" style={{gridTemplateRows:`repeat(${Math.ceil(props.days.length/7)},minmax(0,1fr))`}}>
           {props.days.map((day,index)=>{
@@ -62,7 +66,6 @@ export function MobileMonthCalendar(props:Props) {
               {holidays[day.dateStr] ? <span title={holidays[day.dateStr]} className="block max-w-full truncate rounded-sm bg-red-700 px-0.5 text-[8px] leading-3 text-white">{holidays[day.dateStr]}</span> : <span aria-hidden="true" className={`h-1 w-1 rounded-full ${count && day.isCurrentMonth ? selected===day.dateStr ? "bg-white" : "bg-blue-600" : "bg-transparent"}`} />}
             </button>;
           })}
-        </div>
         </div>
         </div>
       </section>
