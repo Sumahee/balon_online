@@ -2,8 +2,10 @@
 
 import { useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 export function DrawingDownloadButton({ url, name }: { url: string; name: string }) {
+  const { token } = useAuth();
   const busy = useRef(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
@@ -16,7 +18,9 @@ export function DrawingDownloadButton({ url, name }: { url: string; name: string
     try {
       // Fetch the same file as the preview, with the existing session cookie.
       // A local blob also preserves the filename for redirected/external PDFs.
-      const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+      const headers = new Headers();
+      if (url.startsWith("/api/") && token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(url, { headers, credentials: "same-origin", signal: AbortSignal.timeout(60_000) });
       if (!response.ok) throw new Error("File read failed");
       const blob = await response.blob();
       if (!blob.size || /text\/html|application\/json/i.test(blob.type)) throw new Error("Invalid file response");

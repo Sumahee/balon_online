@@ -151,14 +151,18 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
         more = await loadWorkList(page.toString(), offset > 0);
         offset += 100;
       }
-      const service = await requestApi<AsItem[]>("/api/posts?type=as");
-      if (!service.data) throw new Error("A/S 일정을 새로 불러오지 못했습니다.");
-      setAsItems(service.data);
+      if (isInstaller(sessionUser)) {
+        setAsItems([]);
+      } else {
+        const service = await requestApi<AsItem[]>("/api/posts?type=as");
+        if (!service.data) throw new Error("A/S 일정을 새로 불러오지 못했습니다.");
+        setAsItems(service.data);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "일정 정보를 새로 불러오지 못했습니다.");
       throw cause;
     }
-  }, [loadWorkList]);
+  }, [loadWorkList, sessionUser]);
   const loadWorkDetail = useCallback((id: string): Promise<WorkItem> => {
     const cached = detailCache.current.get(id);
     if (cached && Date.now()-cached.time < 30000) { setWorkItems(prev=>prev.map(item=>item.id===id ? cached.item : item)); return Promise.resolve(cached.item); }
