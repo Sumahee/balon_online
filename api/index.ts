@@ -201,6 +201,8 @@ export async function PUT(request: NextRequest, context?: RouteContext) {
         return await documentsHandler.PUT(request);
       case "equipment":
         return await equipmentHandler.PUT(request);
+      case "shipping":
+        return await shippingHandler.PUT(request);
       case "posts":
         return await postsHandler.PUT(request);
       case "plywoods":
@@ -251,6 +253,8 @@ export async function DELETE(request: NextRequest, context?: RouteContext) {
     switch (domain) {
       case "documents":
         return await documentsHandler.DELETE(request);
+      case "shipping":
+        return await shippingHandler.DELETE(request);
       case "posts":
         return await postsHandler.DELETE(request);
       case "gallery":
@@ -272,3 +276,4 @@ export async function DELETE(request: NextRequest, context?: RouteContext) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+

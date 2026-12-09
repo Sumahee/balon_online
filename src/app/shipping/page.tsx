@@ -15,6 +15,7 @@ const button="inline-flex items-center justify-center gap-2 rounded-lg border bo
 const primary=button+" !border-blue-600 !bg-blue-600 text-white";
 type Excluded={source:string;customer:string;note:string;reason:string};
 const message=(e:unknown)=>e instanceof Error?e.message:"처리하지 못했습니다. 다시 시도해 주세요.";
+const formatWrittenAt=(value:string)=>{const parsed=new Date(value);return Number.isNaN(parsed.getTime())?value:parsed.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});};
 
 export default function ShippingPage(){
   const {user,token,isLoading:authLoading}=useAuth();
@@ -47,7 +48,7 @@ export default function ShippingPage(){
     const before=(event:BeforeUnloadEvent)=>{if(dirty||busy){event.preventDefault();event.returnValue="";}};
     window.addEventListener("beforeunload",before);return()=>window.removeEventListener("beforeunload",before);
   },[dirty,busy]);
-  function changed(){setDirty(true);setSavedId("");pendingId.current="";setNotice("");}
+  function changed(){setDirty(true);if(!savedSnapshot){setSavedId("");pendingId.current="";}setNotice("");}
   function update(id:string,patch:Partial<Shipment>){changed();setEntries(previous=>previous.map(e=>e.id===id?{...e,...patch}:e));}
   function canReplace(){return !dirty||window.confirm("저장하지 않은 송장이 있습니다. 현재 내용을 바꾸시겠습니까?");}
   async function importFile(file:File){
@@ -76,11 +77,13 @@ export default function ShippingPage(){
     if(lock.current)return;
     setError("");setNotice("");
     try{
-      if(!pendingId.current)pendingId.current=crypto.randomUUID();
-      const snapshot=validateShippingBatch({...batch,id:pendingId.current});
+      const editingSaved=!!savedSnapshot&&savedSnapshot.id===savedId;
+      if(editingSaved&&!savedSnapshot.contentHash)throw new Error("저장 기록을 다시 열어 주세요.");
+      if(!editingSaved&&!pendingId.current)pendingId.current=crypto.randomUUID();
+      const snapshot=validateShippingBatch({...batch,id:editingSaved?savedSnapshot!.id:pendingId.current});
       lock.current=true;setBusy(true);
-      const result=await requestApi<{id:string}>("/api/shipping",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify(snapshot)});
-      setSavedId(result.data!.id);setDirty(false);setSavedSnapshot({...snapshot,id:result.data!.id});setEntries(snapshot.entries);setDate(snapshot.date);setSourceName(snapshot.sourceName);setEditing(false);setShowPreview(true);setNotice(`${date} 송장 ${entries.length}건이 서버에 저장되었습니다.`);
+      const result=await requestApi<ShippingBatch>("/api/shipping",{method:editingSaved?"PUT":"POST",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify(editingSaved?{...snapshot,expectedContentHash:savedSnapshot!.contentHash}:snapshot)});
+      const saved=result.data!;setSavedId(saved.id);pendingId.current=saved.id;setDirty(false);setSavedSnapshot(saved);setEntries(saved.entries);setDate(saved.date);setSourceName(saved.sourceName);setEditing(false);setShowPreview(true);setNotice(`${saved.date} 송장 ${saved.entries.length}건 ${editingSaved?"수정":"저장"} 완료. 작성일은 유지됩니다.`);
       await loadHistory();
     }catch(e){setError(message(e));}finally{lock.current=false;setBusy(false);}
   }
@@ -92,6 +95,16 @@ export default function ShippingPage(){
       const b=result.data!;setDate(b.date);setSourceName(b.sourceName);setEntries(b.entries);setExcluded([]);setSavedId(b.id);pendingId.current=b.id;setDirty(false);setShowPreview(true);setFilter("all");setSavedSnapshot(b);setEditing(false);
       setNotice("저장된 송장입니다. 변경하려면 ‘수정’을 눌러 주세요.");
       requestAnimationFrame(()=>invoiceSection.current?.scrollIntoView({behavior:"smooth",block:"start"}));
+    }catch(e){setError(message(e));}finally{lock.current=false;setBusy(false);}
+  }
+  async function deleteSaved(){
+    if(lock.current||!savedSnapshot?.contentHash)return;
+    const prompt=dirty?"저장되지 않은 수정 내용은 버려집니다. 이 송장 기록을 삭제하시겠습니까?":"이 송장 기록을 삭제하시겠습니까? 삭제 후 복구할 수 없습니다.";
+    if(!window.confirm(prompt))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      await requestApi("/api/shipping",{method:"DELETE",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify({id:savedSnapshot.id,expectedContentHash:savedSnapshot.contentHash})});
+      setSourceName("");setEntries([]);setSavedId("");pendingId.current="";setSavedSnapshot(null);setDate(getToday());setDirty(false);setEditing(true);setShowPreview(false);setNotice("송장 기록을 삭제했습니다.");await loadHistory();
     }catch(e){setError(message(e));}finally{lock.current=false;setBusy(false);}
   }
   function cancelEdit(){
@@ -118,6 +131,7 @@ export default function ShippingPage(){
     <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Package/>택배 송장</h1><p className="mt-1 text-sm text-slate-500">오늘의 리스트를 올리고 바론·홈파트너 송장을 작성하세요.</p></header>
     <section className="space-y-4 rounded-xl border bg-white p-5">
       <div className="flex flex-wrap items-end gap-3">{editing?<label className="text-xs font-medium text-slate-600">발송일<input type="date" aria-label="발송일" className={input+" mt-1 block"} value={date} disabled={busy} onChange={e=>{changed();setDate(e.target.value);}}/></label>:<p className="py-2 text-sm text-slate-600">발송일 <b className="ml-2 text-slate-900">{date}</b></p>}
+        {savedSnapshot?.createdAt&&<p className="py-2 text-sm text-slate-600">작성일 <b className="ml-2 text-slate-900">{formatWrittenAt(savedSnapshot.createdAt)}</b></p>}
         <label className={primary+" cursor-pointer"}><FileUp size={17}/>택배 리스트 올리기<input ref={fileInput} type="file" accept=".xls,.xlsx" className="sr-only" aria-label="택배 리스트 올리기" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);}}/></label>
         <span className="text-sm text-slate-500">{sourceName||".xls / .xlsx · 최대 10MB"}</span>
       </div>
@@ -128,7 +142,7 @@ export default function ShippingPage(){
     </section>
     {sourceName&&<section ref={invoiceSection} className="space-y-4 rounded-xl border bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold">{editing?"발송 대상":"저장된 송장"} {entries.length}건 <span className="ml-2 text-sm font-normal text-slate-500">바론 {baronCount} · 홈파트너 {homeCount}</span>{editing&&savedSnapshot&&<span className="ml-2 text-sm text-blue-700">수정 중</span>}</h2>
-        <div className="flex gap-2">{!editing?<button className={primary} disabled={busy} onClick={()=>{setEditing(true);setShowPreview(false);setNotice("수정 후 저장하면 새 기록으로 남습니다.");}}><Pencil size={16}/>수정</button>:<>{savedSnapshot&&<button className={button} disabled={busy} onClick={cancelEdit}><X size={16}/>수정 취소</button>}<button className={button} disabled={busy||entries.length>=1000} onClick={()=>{changed();setEntries(previous=>[...previous,{id:crypto.randomUUID(),sender:"baron",customer:"",recipient:"",phone:"",address:"",mode:"",product:"",quantity:null,packaging:"양호",freight:"",note:"",source:"직접 입력"}]);}}><Plus size={16}/>발송 추가</button></>}</div></div>
+        <div className="flex flex-wrap gap-2">{!editing?<button className={primary} disabled={busy} onClick={()=>{setEditing(true);setShowPreview(false);setNotice("발송일과 송장 내용을 수정할 수 있습니다. 작성일은 유지됩니다.");}}><Pencil size={16}/>수정</button>:<>{savedSnapshot&&<><button className={button} disabled={busy} onClick={cancelEdit}><X size={16}/>수정 취소</button><button className={button+" !border-red-300 !text-red-700 hover:!bg-red-50"} disabled={busy} onClick={()=>void deleteSaved()}><Trash2 size={16}/>송장 삭제</button></>}<button className={button} disabled={busy||entries.length>=1000} onClick={()=>{changed();setEntries(previous=>[...previous,{id:crypto.randomUUID(),sender:"baron",customer:"",recipient:"",phone:"",address:"",mode:"",product:"",quantity:null,packaging:"양호",freight:"",note:"",source:"직접 입력"}]);}}><Plus size={16}/>발송 추가</button></>}</div></div>
       {editing&&<>
       {missing>0&&<p className="text-sm text-amber-700">확인이 필요한 항목이 있는 송장 {missing}건. 받는 분·주소·전화번호·운송구분은 저장 전에 입력해 주세요. 품명·수량은 빈칸으로 저장할 수 있습니다.</p>}
       <div className="overflow-x-auto"><table className="w-full min-w-[1260px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs text-slate-600"><tr>{["발송 업체","받는 분","전화번호","주소 / 수령 지점","품명","수량","운송구분","포장상태","운임비","원본 / 확인"].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{entries.map((entry,index)=><tr key={entry.id} className="border-b align-top">
@@ -144,7 +158,7 @@ export default function ShippingPage(){
         <td className="p-2"><details className="w-48 text-xs text-slate-500"><summary className="cursor-pointer">{entry.source}</summary><p className="mt-2 whitespace-pre-wrap break-words">{entry.note}</p></details><p className="mt-1 text-xs text-amber-700">{shipmentWarnings(entry).join(" · ")}</p><button className="mt-2 text-slate-400 hover:text-red-600" aria-label={`${index+1}번 발송 제외`} disabled={busy} onClick={()=>{changed();setEntries(previous=>previous.filter(e=>e.id!==entry.id));}}><Trash2 size={15}/></button></td>
       </tr>)}</tbody></table></div>
       </>}
-      <div className="flex flex-wrap items-center gap-2">{editing&&<button className={primary} onClick={()=>void save()} disabled={busy||!entries.length||!!savedId}><Save size={16}/>{savedSnapshot?"수정본 저장":"송장 저장"}</button>}
+      <div className="flex flex-wrap items-center gap-2">{editing&&<button className={primary} onClick={()=>void save()} disabled={busy||!entries.length||!dirty}><Save size={16}/>{savedSnapshot?"수정본 저장":"송장 저장"}</button>}
         <button className={button} onClick={()=>void download("baron")} disabled={busy||!baronCount||unresolved}><Download size={16}/>바론 엑셀</button><button className={button} onClick={()=>void download("homepartner")} disabled={busy||!homeCount||unresolved}><Download size={16}/>홈파트너 엑셀</button>
         <select aria-label="인쇄할 발송 업체" className={input} value={filter} onChange={e=>setFilter(e.target.value as Sender|"all")}><option value="all">두 업체 모두</option><option value="baron">바론만</option><option value="homepartner">홈파트너만</option></select>
         <button className={button} disabled={busy||!entries.length||unresolved||(filter==="baron"&&!baronCount)||(filter==="homepartner"&&!homeCount)} onClick={()=>window.print()}><Printer size={16}/>인쇄 · 팩스</button>
@@ -159,9 +173,10 @@ export default function ShippingPage(){
       {historyError&&<p role="alert" className="text-sm text-red-700">{historyError}</p>}
       {loading&&<p role="status" className="text-sm text-slate-500">기록을 불러오는 중…</p>}
       {!loading&&!historyError&&!history.length&&<p className="py-5 text-sm text-slate-500">이 기간에 저장된 송장이 없습니다. ‘송장 저장’을 누르면 날짜별로 기록됩니다.</p>}
-      <div className="divide-y">{history.map(item=><button key={item.id} className="flex w-full flex-wrap items-center justify-between gap-3 py-4 text-left hover:text-blue-700 disabled:opacity-40" disabled={busy||loading} onClick={()=>void openSaved(item.id)}><div><b>{item.date}</b><span className="ml-3 text-sm">총 {item.count}건 · 바론 {item.baronCount} · 홈파트너 {item.homepartnerCount}</span><p className="mt-1 break-all text-xs text-slate-500">{item.sourceName} · {item.author} · {new Date(item.createdAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})}</p></div><span className="text-sm text-blue-700">송장 열기 →</span></button>)}</div>
+      <div className="divide-y">{history.map(item=><button key={item.id} className="flex w-full flex-wrap items-center justify-between gap-3 py-4 text-left hover:text-blue-700 disabled:opacity-40" disabled={busy||loading} onClick={()=>void openSaved(item.id)}><div><b>발송일 {item.date}</b><span className="ml-3 text-sm">총 {item.count}건 · 바론 {item.baronCount} · 홈파트너 {item.homepartnerCount}</span><p className="mt-1 break-all text-xs text-slate-500">{item.sourceName} · {item.author} · 작성일 {formatWrittenAt(item.createdAt)}</p></div><span className="text-sm text-blue-700">송장 열기 →</span></button>)}</div>
       {hasMore&&<button className={button+" w-full"} disabled={loading||busy} onClick={()=>void loadHistory(history.length)}>이전 기록 더 보기</button>}
     </section>
     {entries.length>0&&typeof document!=="undefined"&&createPortal(<div id="shipping-print" className={styles.printOnly}><InvoiceSheets batch={batch} filter={filter}/></div>,document.body)}
   </div>;
 }
+

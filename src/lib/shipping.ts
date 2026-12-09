@@ -6,7 +6,7 @@ export interface Shipment {
   address: string; mode: ShippingMode | ""; product: string; quantity: number | null;
   packaging: string; freight: string; note: string; source: string;
 }
-export interface ShippingBatch { id: string; date: string; sourceName: string; entries: Shipment[] }
+export interface ShippingBatch { id: string; date: string; sourceName: string; entries: Shipment[]; author?: string; createdAt?: string; contentHash?: string }
 export interface ShippingHistory { id: string; date: string; sourceName: string; count: number; baronCount: number; homepartnerCount: number; author: string; createdAt: string }
 export const SENDERS = {
   baron: { name: "바론아이엔티㈜", address: "경기 포천시 가산면 오성길 89-7 바론아이엔티", phone: "031-902-2588", fax: "031-902-2589" },
@@ -139,3 +139,4 @@ export function validateShippingBatch(value: unknown): ShippingBatch {
   });
   return {id,date,sourceName,entries};
 }
+
