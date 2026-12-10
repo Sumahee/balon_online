@@ -1,6 +1,4 @@
 import { ensureWorkTagsSchema } from "@/lib/work-tags-schema";
-import { ensureWorkOrderSchema } from "@/lib/work-order-schema";
-import { moveKanbanItem } from "./kanban-move";
 import { completePastInstallations } from "./complete-past-installations";
 import { readWorkTags, validateWorkTags } from "@/lib/work-tags";
 import { ensureWorkEntrySchema } from "@/lib/work-entry-schema";
@@ -70,7 +68,7 @@ export async function GET(request: NextRequest) {
       if (query) {filters.push("(LOWER(title) LIKE ? OR LOWER(client_name) LIKE ? OR LOWER(site_address) LIKE ?)");values.push(...Array(3).fill(`%${query}%`));}
       if (db) {
         try {
-          await ensureWorkCalendarSchema(); await ensureWorkConfirmationSchema(); await ensureWorkTagsSchema(); await ensureWorkOrderSchema();
+          await ensureWorkCalendarSchema(); await ensureWorkConfirmationSchema(); await ensureWorkTagsSchema();
           const result = await executeQuery(`SELECT ${WORK_SUMMARY_COLUMNS} FROM bo_work_items ${filters.length ? `WHERE ${filters.join(" AND ")}` : ""} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...values,limit+1,offset]);
           if (!result.success) throw new Error("목록 조회 실패");
           const pageRows = result.rows.slice(0,limit);
@@ -96,7 +94,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({success:true,data:matches.slice(offset,offset+limit).map(workSummary),hasMore:matches.length>offset+limit});
     }
     if (db) {
-      await ensureWorkCalendarSchema();
       await ensureWorkConfirmationSchema();
       await ensureWorkTagsSchema();
       let sql = "SELECT * FROM bo_work_items";
@@ -183,7 +180,6 @@ export async function GET(request: NextRequest) {
             id: String(row.id),
             type: "work",
             detailsLoaded: true,
-            kanbanOrder: row.kanban_order == null ? null : Number(row.kanban_order),
             commentsHasMore: !!detailId && cmtRes.rows.length > 20,
             title: String(row.title || ""),
             tags: readWorkTags(row.work_tags),
@@ -364,7 +360,7 @@ export async function POST(request: NextRequest) {
       const safeDeadlineType = deadlineType || "시공일";
       const safeDeliveryDate = deliveryDate || dueDate || new Date().toISOString().split("T")[0];
       const safeScheduleEndDate = typeof scheduleEndDate === "string" ? scheduleEndDate.trim() : "";
-      if (safeScheduleEndDate && (safeDeadlineType !== "시공일" || !/^\d{4}-\d{2}-\d{2}$/.test(safeScheduleEndDate) || Number.isNaN(Date.parse(safeScheduleEndDate)) || new Date(safeScheduleEndDate).toISOString().slice(0,10) !== safeScheduleEndDate || safeScheduleEndDate < safeDeliveryDate)) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
+      if (safeScheduleEndDate && (safeDeadlineType !== "시공일" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(safeScheduleEndDate) || Number.isNaN(Date.parse(safeScheduleEndDate)) || new Date(safeScheduleEndDate).toISOString().slice(0,10) !== safeScheduleEndDate || safeScheduleEndDate < safeDeliveryDate)) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
       const safeCategory = category || "제작";
       const safePriority = priority || "보통";
       const safeStatus = status || "대기";
@@ -575,13 +571,11 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ success: false, message: "id and type are required" }, { status: 400 });
     }
 
-    if (type === "work" && body.action === "kanban-move") return await moveKanbanItem(request, body);
-
     if (type === "work") {
       if (updates.scheduleEndDate !== undefined) {
         if (typeof updates.scheduleEndDate !== "string") return NextResponse.json({success:false,message:"시공 마감일을 확인해 주세요."},{status:400});
         const endDate=updates.scheduleEndDate.trim(), startDate=String(updates.deliveryDate || updates.dueDate || "");
-        if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)) || new Date(endDate).toISOString().slice(0,10)!==endDate || (startDate && endDate<startDate) || (updates.deadlineType && updates.deadlineType!=="시공일"))) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
+        if (endDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)) || new Date(endDate).toISOString().slice(0,10)!==endDate || (startDate && endDate<startDate) || (updates.deadlineType && updates.deadlineType!=="시공일"))) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
         updates.scheduleEndDate=endDate;
       }
       if (updates.tags !== undefined) {
@@ -823,4 +817,3 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, message: "삭제에 실패했습니다. 다시 시도해 주세요." }, { status: 500 });
   }
 }
-
