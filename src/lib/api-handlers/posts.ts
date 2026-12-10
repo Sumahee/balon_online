@@ -360,7 +360,7 @@ export async function POST(request: NextRequest) {
       const safeDeadlineType = deadlineType || "시공일";
       const safeDeliveryDate = deliveryDate || dueDate || new Date().toISOString().split("T")[0];
       const safeScheduleEndDate = typeof scheduleEndDate === "string" ? scheduleEndDate.trim() : "";
-      if (safeScheduleEndDate && (safeDeadlineType !== "시공일" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(safeScheduleEndDate) || Number.isNaN(Date.parse(safeScheduleEndDate)) || new Date(safeScheduleEndDate).toISOString().slice(0,10) !== safeScheduleEndDate || safeScheduleEndDate < safeDeliveryDate)) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
+      if (safeScheduleEndDate && (safeDeadlineType !== "시공일" || !/^\d{4}-\d{2}-\d{2}$/.test(safeScheduleEndDate) || Number.isNaN(Date.parse(safeScheduleEndDate)) || new Date(safeScheduleEndDate).toISOString().slice(0,10) !== safeScheduleEndDate || safeScheduleEndDate < safeDeliveryDate)) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
       const safeCategory = category || "제작";
       const safePriority = priority || "보통";
       const safeStatus = status || "대기";
@@ -575,7 +575,7 @@ export async function PUT(request: NextRequest) {
       if (updates.scheduleEndDate !== undefined) {
         if (typeof updates.scheduleEndDate !== "string") return NextResponse.json({success:false,message:"시공 마감일을 확인해 주세요."},{status:400});
         const endDate=updates.scheduleEndDate.trim(), startDate=String(updates.deliveryDate || updates.dueDate || "");
-        if (endDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)) || new Date(endDate).toISOString().slice(0,10)!==endDate || (startDate && endDate<startDate) || (updates.deadlineType && updates.deadlineType!=="시공일"))) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
+        if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)) || new Date(endDate).toISOString().slice(0,10)!==endDate || (startDate && endDate<startDate) || (updates.deadlineType && updates.deadlineType!=="시공일"))) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
         updates.scheduleEndDate=endDate;
       }
       if (updates.tags !== undefined) {
