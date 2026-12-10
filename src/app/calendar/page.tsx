@@ -82,6 +82,7 @@ interface CalendarEvent {
   id: string;
   type: "work" | "as";
   dateStr: string;
+  endDateStr?: string;
   clientName: string;
   title: string;
   location: string;
@@ -150,10 +151,12 @@ export default function CalendarPage() {
         region.includes(searchQuery);
 
       if (matchRegion && matchQuery) {
+        const dateStr=item.deliveryDate || item.dueDate;
         events.push({
           id: item.id,
           type: "work",
-          dateStr: item.deliveryDate || item.dueDate,
+          dateStr,
+          endDateStr: item.scheduleEndDate || dateStr,
           clientName,
           title,
           location: getCalendarCardLabel(item),
@@ -333,8 +336,10 @@ export default function CalendarPage() {
             {calendarDays.map((day, idx) => {
               // Find matching items for this date (Work items & A/S items)
               const dayEvents = filteredEvents.filter(
-                (evt) => evt.dateStr === day.dateStr
+                (evt) => evt.dateStr <= day.dateStr && (evt.endDateStr || evt.dateStr) >= day.dateStr
               );
+              const weekStart=calendarDays[Math.floor(idx/7)*7]?.dateStr||day.dateStr;
+              const weekEnd=calendarDays[Math.floor(idx/7)*7+6]?.dateStr||day.dateStr;
 
               const isSunday = idx % 7 === 0;
               const isSaturday = idx % 7 === 6;
@@ -403,6 +408,10 @@ export default function CalendarPage() {
 
                       if (evt.originalWorkItem) {
                         const item = evt.originalWorkItem;
+                        const eventEnd=evt.endDateStr||evt.dateStr;
+                        const isRange=eventEnd>evt.dateStr;
+                        const beginsSegment=day.dateStr===evt.dateStr||evt.dateStr<weekStart;
+                        const endsSegment=day.dateStr===eventEnd||eventEnd>weekEnd;
                         const isCompleted = item.status === "시공완료";
                         const label = getCalendarCardLabel(item);
                         const dType = getDrawingType(item);
@@ -415,15 +424,22 @@ export default function CalendarPage() {
                               setSelectedItem(item);
                             }}
                             className={cn(
-                              "flex items-center justify-between gap-1 px-1.5 py-1 rounded transition cursor-pointer text-[11px] font-bold truncate shadow-2xs border-l-4 group/chip",
-                              isCompleted
+                              "flex items-center justify-between gap-1 px-1.5 py-1 transition cursor-pointer text-[11px] font-bold truncate shadow-2xs group/chip",
+                              isRange && "min-h-[22px]",
+                              isRange && "relative z-10 -mx-1 sm:-mx-2.5",
+                              isRange && (beginsSegment ? "rounded-l-sm" : "rounded-l-none"),
+                              isRange && (endsSegment ? "rounded-r-sm" : "rounded-r-none"),
+                              !isRange && "rounded border-l-4",
+                              isRange
+                                ? "bg-purple-700 hover:bg-purple-800 text-white"
+                                : isCompleted
                                 ? "bg-blue-50/90 hover:bg-blue-100 text-blue-950 border-blue-600 font-bold"
                                 : "bg-emerald-50/80 hover:bg-emerald-100 text-slate-900 border-emerald-500 font-bold"
                             )}
-                            title={`[${dType}] ${label}`}
+                            title={`[${dType}] ${label}${isRange ? ` · ${evt.dateStr} ~ ${eventEnd}` : ""}`}
                           >
                             <div className="flex items-center gap-1.5 min-w-0 truncate">
-                              <span
+                              {!isRange || beginsSegment ? <span
                                 className={cn(
                                   "inline-flex h-4 w-4 items-center justify-center text-[9px] rounded-full font-extrabold shrink-0 text-white",
                                   dType === "천정형"
@@ -436,8 +452,8 @@ export default function CalendarPage() {
                                 )}
                               >
                                 {dType.slice(0,1)}
-                              </span>
-                              <span className="truncate font-bold">{label}</span>
+                              </span> : null}
+                              {( !isRange || beginsSegment ) && <span className="truncate font-bold">{label}{isRange?` · ${evt.dateStr}~${eventEnd}`:""}</span>}
                             </div>
                           </div>
                         );
@@ -581,3 +597,4 @@ export default function CalendarPage() {
     </div>
   );
 }
+

@@ -5,7 +5,7 @@ import { getToday } from "@/lib/date";
 import { useHolidays } from "@/lib/use-holidays";
 
 interface Event {
-  id: string; type: "work" | "as"; dateStr: string; clientName: string; title: string;
+  id: string; type: "work" | "as"; dateStr: string; endDateStr?: string; clientName: string; title: string;
   location: string; drawingType?: string; status: string;
 }
 interface Props {
@@ -27,7 +27,10 @@ export function MobileMonthCalendar(props:Props) {
   const prefix=`${props.year}-${String(props.month+1).padStart(2,"0")}-`;
   const monthOptions=Array.from({length:61},(_,index)=>new Date(props.year,props.month-30+index,1));
   const groups=new Map<string,Event[]>();
-  props.events.filter(event=>event.dateStr.startsWith(prefix)).forEach(event=>groups.set(event.dateStr,[...(groups.get(event.dateStr) ?? []),event]));
+  props.days.filter(day=>day.dateStr.startsWith(prefix)).forEach(day=>{
+    const dayEvents=props.events.filter(event=>event.dateStr<=day.dateStr&&(event.endDateStr||event.dateStr)>=day.dateStr);
+    if(dayEvents.length)groups.set(day.dateStr,dayEvents);
+  });
   if (selected && !groups.has(selected)) groups.set(selected,[]);
   const dates=[...groups.keys()].sort();
   useEffect(()=>{
@@ -56,7 +59,7 @@ export function MobileMonthCalendar(props:Props) {
         <div className="grid grid-cols-7 text-center text-[11px] text-slate-500 shrink-0 py-1">{["일","월","화","수","목","금","토"].map(day=><span key={day}>{day}</span>)}</div>
         <div className="grid grid-cols-7 flex-1 min-h-0" style={{gridTemplateRows:`repeat(${Math.ceil(props.days.length/7)},minmax(0,1fr))`}}>
           {props.days.map((day,index)=>{
-            const count=props.events.filter(event=>event.dateStr===day.dateStr).length;
+            const count=props.events.filter(event=>event.dateStr<=day.dateStr&&(event.endDateStr||event.dateStr)>=day.dateStr).length;
             return <button key={day.dateStr} disabled={!day.isCurrentMonth} onClick={()=>{
               setSelected(day.dateStr);
               const target=sections.current.get(day.dateStr),viewport=list.current;
@@ -86,3 +89,4 @@ export function MobileMonthCalendar(props:Props) {
     <div className="fixed inset-x-0 top-14 bottom-0 z-20 hidden landscape:flex lg:!hidden items-center justify-center bg-white p-6 text-center text-sm text-slate-600">모바일 캘린더는 세로 화면을 지원합니다.<br />기기를 세로로 돌려주세요.</div>
   </>;
 }
+

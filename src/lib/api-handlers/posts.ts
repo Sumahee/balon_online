@@ -1,4 +1,6 @@
 import { ensureWorkTagsSchema } from "@/lib/work-tags-schema";
+import { ensureWorkOrderSchema } from "@/lib/work-order-schema";
+import { moveKanbanItem } from "./kanban-move";
 import { completePastInstallations } from "./complete-past-installations";
 import { readWorkTags, validateWorkTags } from "@/lib/work-tags";
 import { ensureWorkEntrySchema } from "@/lib/work-entry-schema";
@@ -50,8 +52,14 @@ export async function GET(request: NextRequest) {
       const category = searchParams.get("category");
       const filters: string[] = []; const values: (string | number)[] = [];
       const dateColumn = mode === "calendar" ? "COALESCE(NULLIF(delivery_date,''),due_date)" : "substr(created_at,1,10)";
-      if (from) {filters.push(`${dateColumn} >= ?`);values.push(from);}
-      if (to) {filters.push(`${dateColumn} <= ?`);values.push(to);}
+      if (mode === "calendar") {
+        const scheduleEnd = "COALESCE(NULLIF(schedule_end_date,''),COALESCE(NULLIF(delivery_date,''),due_date))";
+        if (to) {filters.push(`${dateColumn} <= ?`);values.push(to);}
+        if (from) {filters.push(`${scheduleEnd} >= ?`);values.push(from);}
+      } else {
+        if (from) {filters.push(`${dateColumn} >= ?`);values.push(from);}
+        if (to) {filters.push(`${dateColumn} <= ?`);values.push(to);}
+      }
       if (mode === "active") filters.push("status != '시공완료'");
       if (mode === "calendar") {
         filters.push("COALESCE(calendar_visible, CASE WHEN deadline_type = '시공일' THEN 1 ELSE 0 END) = 1");
@@ -62,7 +70,7 @@ export async function GET(request: NextRequest) {
       if (query) {filters.push("(LOWER(title) LIKE ? OR LOWER(client_name) LIKE ? OR LOWER(site_address) LIKE ?)");values.push(...Array(3).fill(`%${query}%`));}
       if (db) {
         try {
-          await ensureWorkCalendarSchema(); await ensureWorkConfirmationSchema(); await ensureWorkTagsSchema();
+          await ensureWorkCalendarSchema(); await ensureWorkConfirmationSchema(); await ensureWorkTagsSchema(); await ensureWorkOrderSchema();
           const result = await executeQuery(`SELECT ${WORK_SUMMARY_COLUMNS} FROM bo_work_items ${filters.length ? `WHERE ${filters.join(" AND ")}` : ""} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...values,limit+1,offset]);
           if (!result.success) throw new Error("목록 조회 실패");
           const pageRows = result.rows.slice(0,limit);
@@ -82,11 +90,13 @@ export async function GET(request: NextRequest) {
       }
       const matches = serverStore.getWorkItems().filter(item => {
         const date = mode === "calendar" ? item.deliveryDate || item.dueDate : item.createdAt?.slice(0,10);
-        return (!from || date >= from) && (!to || date <= to) && (mode !== "active" || item.status !== "시공완료") && (mode !== "calendar" || isCalendarVisible(item)) && (!status || status === "전체" || item.status === status) && (!category || category === "전체" || item.category === category) && (!query || [item.title,item.clientName,item.siteAddress].some(value=>value?.toLowerCase().includes(query)));
+        const endDate = item.scheduleEndDate || date;
+        return (mode === "calendar" ? (!to || date <= to) && (!from || endDate >= from) : (!from || date >= from) && (!to || date <= to)) && (mode !== "active" || item.status !== "시공완료") && (mode !== "calendar" || isCalendarVisible(item)) && (!status || status === "전체" || item.status === status) && (!category || category === "전체" || item.category === category) && (!query || [item.title,item.clientName,item.siteAddress].some(value=>value?.toLowerCase().includes(query)));
       }).sort((a,b)=>b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
       return NextResponse.json({success:true,data:matches.slice(offset,offset+limit).map(workSummary),hasMore:matches.length>offset+limit});
     }
     if (db) {
+      await ensureWorkCalendarSchema();
       await ensureWorkConfirmationSchema();
       await ensureWorkTagsSchema();
       let sql = "SELECT * FROM bo_work_items";
@@ -173,6 +183,7 @@ export async function GET(request: NextRequest) {
             id: String(row.id),
             type: "work",
             detailsLoaded: true,
+            kanbanOrder: row.kanban_order == null ? null : Number(row.kanban_order),
             commentsHasMore: !!detailId && cmtRes.rows.length > 20,
             title: String(row.title || ""),
             tags: readWorkTags(row.work_tags),
@@ -186,6 +197,7 @@ export async function GET(request: NextRequest) {
             cardType: (row.card_type || "도면") as any,
             deadlineType: (row.deadline_type || "시공일") as any,
             deliveryDate: String(row.delivery_date || ""),
+            scheduleEndDate: String(row.schedule_end_date || ""),
             siteContactPhone: row.site_contact_phone ? String(row.site_contact_phone) : undefined,
             postColor: row.post_color ? String(row.post_color) : undefined,
             boardColor: row.board_color ? String(row.board_color) : undefined,
@@ -320,6 +332,7 @@ export async function POST(request: NextRequest) {
         cardType,
         deadlineType,
         deliveryDate,
+        scheduleEndDate,
         siteContactPhone,
         postColor,
         boardColor,
@@ -350,6 +363,8 @@ export async function POST(request: NextRequest) {
       const safeCardType = cardType || "도면";
       const safeDeadlineType = deadlineType || "시공일";
       const safeDeliveryDate = deliveryDate || dueDate || new Date().toISOString().split("T")[0];
+      const safeScheduleEndDate = typeof scheduleEndDate === "string" ? scheduleEndDate.trim() : "";
+      if (safeScheduleEndDate && (safeDeadlineType !== "시공일" || !/^\d{4}-\d{2}-\d{2}$/.test(safeScheduleEndDate) || Number.isNaN(Date.parse(safeScheduleEndDate)) || new Date(safeScheduleEndDate).toISOString().slice(0,10) !== safeScheduleEndDate || safeScheduleEndDate < safeDeliveryDate)) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
       const safeCategory = category || "제작";
       const safePriority = priority || "보통";
       const safeStatus = status || "대기";
@@ -362,12 +377,13 @@ export async function POST(request: NextRequest) {
       const now = new Date().toISOString();
 
       if (db) {
+        await ensureWorkCalendarSchema();
         await ensureWorkEntrySchema();
         await ensureWorkTagsSchema();
         await executeMutation(
           `INSERT INTO bo_work_items 
-           (id, type, title, client_name, site_address, region, drawing_type, card_type, deadline_type, delivery_date, site_contact_phone, post_color, board_color, drawing_assignee, category, assignee, priority, status, progress, start_date, due_date, notes, description, material_orders, created_at, created_by, installation_team, ceiling_height, work_tags)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, type, title, client_name, site_address, region, drawing_type, card_type, deadline_type, delivery_date, schedule_end_date, site_contact_phone, post_color, board_color, drawing_assignee, category, assignee, priority, status, progress, start_date, due_date, notes, description, material_orders, created_at, created_by, installation_team, ceiling_height, work_tags)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             id,
             "work",
@@ -379,6 +395,7 @@ export async function POST(request: NextRequest) {
             safeCardType,
             safeDeadlineType,
             safeDeliveryDate,
+            safeScheduleEndDate,
             siteContactPhone || "",
             postColor || "",
             boardColor || "",
@@ -438,6 +455,7 @@ export async function POST(request: NextRequest) {
         cardType: safeCardType,
         deadlineType: safeDeadlineType,
         deliveryDate: safeDeliveryDate,
+        scheduleEndDate: safeScheduleEndDate,
         category: safeCategory,
         assignee,
         priority: safePriority,
@@ -557,13 +575,26 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ success: false, message: "id and type are required" }, { status: 400 });
     }
 
+    if (type === "work" && body.action === "kanban-move") return await moveKanbanItem(request, body);
+
     if (type === "work") {
+      if (updates.scheduleEndDate !== undefined) {
+        if (typeof updates.scheduleEndDate !== "string") return NextResponse.json({success:false,message:"시공 마감일을 확인해 주세요."},{status:400});
+        const endDate=updates.scheduleEndDate.trim(), startDate=String(updates.deliveryDate || updates.dueDate || "");
+        if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate)) || new Date(endDate).toISOString().slice(0,10)!==endDate || (startDate && endDate<startDate) || (updates.deadlineType && updates.deadlineType!=="시공일"))) return NextResponse.json({success:false,message:"시공 마감일은 시작일과 같거나 이후 날짜로 입력해 주세요."},{status:400});
+        updates.scheduleEndDate=endDate;
+      }
       if (updates.tags !== undefined) {
         try { updates.tags=validateWorkTags(updates.tags); } catch { return NextResponse.json({success:false,message:"업무 태그를 확인해주세요."},{status:400}); }
       }
       if (db) {
         const fields: string[] = [];
         const args: any[] = [];
+
+        if (updates.scheduleEndDate !== undefined) {
+          await ensureWorkCalendarSchema();
+          fields.push("schedule_end_date = ?"); args.push(updates.scheduleEndDate);
+        }
 
         if (updates.installationTeam !== undefined || updates.ceilingHeight !== undefined) {
           await ensureWorkEntrySchema();
@@ -792,3 +823,4 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, message: "삭제에 실패했습니다. 다시 시도해 주세요." }, { status: 500 });
   }
 }
+

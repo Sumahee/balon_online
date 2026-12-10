@@ -57,6 +57,7 @@ export interface WorkItem {
   cardType: CardType; // 도면 / 자재리스트 / 견적 / 기타
   deadlineType: DeadlineType; // 시공일 / 배송일 / 요청일
   deliveryDate: string; // 시공/배송/요청 마감기한 (YYYY-MM-DD)
+  scheduleEndDate?: string; // 시공 기간 일정 마감일 (YYYY-MM-DD)
   siteContactPhone?: string; // 업체로부터 받은 현장 담당자 연락처
   postColor?: string; // 포스트바 컬러 (흑니켈, 실버, 골드, 화이트, 블랙 등)
   boardColor?: string; // 합판 컬러 / 합판 종류
@@ -324,4 +325,5 @@ export interface DashboardMetrics {
     ready: WorkItem[]; // 준비완료
   };
 }
+
 
