@@ -9,6 +9,10 @@ export async function ensureWorkCalendarSchema() {
       try { await executeMutation("ALTER TABLE bo_work_items ADD COLUMN calendar_visible INTEGER"); }
       catch (error) { const retry = await executeQuery("PRAGMA table_info(bo_work_items)"); if (!retry.success || !retry.rows.some(row => row.name === "calendar_visible")) throw error; }
     }
+    if (!result.rows.some(row => row.name === "kanban_order")) {
+      try { await executeMutation("ALTER TABLE bo_work_items ADD COLUMN kanban_order INTEGER"); }
+      catch (error) { const retry = await executeQuery("PRAGMA table_info(bo_work_items)"); if (!retry.success || !retry.rows.some(row => row.name === "kanban_order")) throw error; }
+    }
     if (!result.rows.some(row => row.name === "schedule_end_date")) {
       try { await executeMutation("ALTER TABLE bo_work_items ADD COLUMN schedule_end_date TEXT NOT NULL DEFAULT ''"); }
       catch (error) { const retry = await executeQuery("PRAGMA table_info(bo_work_items)"); if (!retry.success || !retry.rows.some(row => row.name === "schedule_end_date")) throw error; }
